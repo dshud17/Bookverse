@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>📚 Book Store - Full Working</title>
+    <title>📚 Book Store - Fully Fixed</title>
     <style>
         * {
             box-sizing: border-box;
@@ -263,6 +263,18 @@
             font-size: 0.8rem;
             color: #7a6a5a;
         }
+        .storage-info {
+            background: #e9e0d0;
+            padding: 8px;
+            border-radius: 20px;
+            text-align: center;
+            font-size: 0.8rem;
+            margin-bottom: 15px;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
         @media (max-width: 500px) {
             .book-grid {
                 grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
@@ -277,6 +289,10 @@
     <p>📂 Book + Cover + Chapter Summaries | ✏️ Edit Option</p>
 </div>
 
+<div class="storage-info" id="storageInfo">
+    ⏳ Initializing Database...
+</div>
+
 <div class="tabs">
     <button class="tab-btn active" id="storeTabBtn">📚 Book Store</button>
     <button class="tab-btn" id="adminTabBtn">🛠️ Admin Panel</button>
@@ -284,7 +300,7 @@
 
 <!-- STORE PANEL -->
 <div id="storePanel" class="panel active-panel">
-    <div id="booksGridContainer"></div>
+    <div id="booksGridContainer" class="loading">Loading books...</div>
     <div id="chaptersView" style="display:none;">
         <button class="back-btn" id="backToBooksBtn">← सभी पुस्तकें</button>
         <h2 id="currentBookTitle" style="margin-bottom: 12px;"></h2>
@@ -315,6 +331,7 @@
         <h3>📚 सभी पुस्तकें (Edit/Delete)</h3>
         <div id="bookListAdmin" class="book-list-admin"></div>
         <button id="refreshDataBtn" style="background:#5a6268; margin-top:12px;">🔄 Refresh</button>
+        <button id="clearAllBtn" style="background:#dc3545; margin-top:8px;">⚠️ Delete All Data</button>
     </div>
     <div id="adminMessage"></div>
 </div>
@@ -340,38 +357,64 @@
     </div>
 </div>
 
-<footer>💡 सब कुछ Edit हो सकता है | Data browser memory mein save rahega</footer>
+<footer>💡 IndexedDB - Unlimited storage | 50+ books easily | Fixed transaction issue</footer>
 
 <script>
-    // Simple localStorage based storage (more reliable than IndexedDB for demo)
-    let booksData = [];
-    let chaptersData = [];
+    // IndexedDB Setup
+    const DB_NAME = 'BookVerseDB_Fixed';
+    const DB_VERSION = 5;
+    let db = null;
     let currentViewBookId = null;
     let currentEditingBook = null;
     let currentEditingChapter = null;
+    let isDBReady = false;
 
-    // Load from localStorage
-    function loadData() {
-        const savedBooks = localStorage.getItem('bookstore_books');
-        const savedChapters = localStorage.getItem('bookstore_chapters');
-        booksData = savedBooks ? JSON.parse(savedBooks) : [];
-        chaptersData = savedChapters ? JSON.parse(savedChapters) : [];
-        // Fix any missing image urls
-        booksData.forEach(book => {
-            if (!book.coverBlob) book.coverBlob = null;
+    function openDB() {
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open(DB_NAME, DB_VERSION);
+            request.onerror = () => {
+                console.error('DB Error:', request.error);
+                reject(request.error);
+            };
+            request.onsuccess = () => {
+                db = request.result;
+                console.log('Database opened successfully');
+                isDBReady = true;
+                document.getElementById('storageInfo').innerHTML = '✅ Database Ready | Unlimited storage | 50+ books supported';
+                resolve(db);
+            };
+            request.onupgradeneeded = (e) => {
+                const dbRef = e.target.result;
+                if (!dbRef.objectStoreNames.contains('books')) {
+                    const bookStore = dbRef.createObjectStore('books', { keyPath: 'id', autoIncrement: true });
+                    bookStore.createIndex('name', 'name', { unique: false });
+                    console.log('Books store created');
+                }
+                if (!dbRef.objectStoreNames.contains('chapters')) {
+                    const chapterStore = dbRef.createObjectStore('chapters', { keyPath: 'id', autoIncrement: true });
+                    chapterStore.createIndex('bookId', 'bookId', { unique: false });
+                    console.log('Chapters store created');
+                }
+            };
         });
     }
 
-    function saveBooks() {
-        localStorage.setItem('bookstore_books', JSON.stringify(booksData));
+    function waitForDB() {
+        return new Promise((resolve) => {
+            if (isDBReady && db) {
+                resolve(db);
+            } else {
+                const interval = setInterval(() => {
+                    if (isDBReady && db) {
+                        clearInterval(interval);
+                        resolve(db);
+                    }
+                }, 100);
+            }
+        });
     }
 
-    function saveChapters() {
-        localStorage.setItem('bookstore_chapters', JSON.stringify(chaptersData));
-    }
-
-    // Helper: file to base64
-    function fileToBase64(file) {
+    function fileToDataURL(file) {
         return new Promise((resolve) => {
             if (!file) resolve(null);
             else {
@@ -382,89 +425,191 @@
         });
     }
 
-    // Book functions
+    // Book CRUD
     async function addBook(bookName, coverFile) {
+        await waitForDB();
         if (!bookName.trim()) throw new Error('Book name required');
-        if (booksData.find(b => b.name === bookName.trim())) throw new Error('पुस्तक पहले से मौजूद है!');
-        const coverBlob = coverFile ? await fileToBase64(coverFile) : null;
-        const newBook = {
-            id: Date.now(),
-            name: bookName.trim(),
-            coverBlob: coverBlob,
-            createdAt: new Date().toISOString()
-        };
-        booksData.push(newBook);
-        saveBooks();
-        return newBook;
-    }
-
-    function getAllBooks() {
-        return [...booksData];
-    }
-
-    function getBookById(id) {
-        return booksData.find(b => b.id == id);
-    }
-
-    async function updateBook(bookId, newName, newCoverFile) {
-        const book = getBookById(bookId);
-        if (!book) throw new Error('Book not found');
-        if (newName) book.name = newName.trim();
-        if (newCoverFile) {
-            book.coverBlob = await fileToBase64(newCoverFile);
-        }
-        saveBooks();
-    }
-
-    function deleteBookById(bookId) {
-        booksData = booksData.filter(b => b.id != bookId);
-        chaptersData = chaptersData.filter(c => c.bookId != bookId);
-        saveBooks();
-        saveChapters();
-    }
-
-    // Chapter functions
-    function getChaptersOfBook(bookId) {
-        return chaptersData.filter(c => c.bookId == bookId).sort((a,b) => a.chapterName.localeCompare(b.chapterName));
-    }
-
-    async function addOrUpdateChapter(bookId, chapterName, imageFile, existingChapterId = null) {
-        if (!bookId || !chapterName.trim()) throw new Error('Book and Chapter required');
         
-        if (existingChapterId) {
-            const index = chaptersData.findIndex(c => c.id == existingChapterId);
-            if (index !== -1) {
-                chaptersData[index].chapterName = chapterName.trim();
-                if (imageFile) {
-                    chaptersData[index].imageBlob = await fileToBase64(imageFile);
-                }
-                saveChapters();
-                return;
-            }
-        }
+        const coverDataURL = coverFile ? await fileToDataURL(coverFile) : null;
         
         // Check duplicate
-        const existing = chaptersData.find(c => c.bookId == bookId && c.chapterName === chapterName.trim());
-        if (existing) throw new Error('इस book में यह chapter पहले से है! Edit करें');
+        const existing = await getAllBooks();
+        if (existing.find(b => b.name === bookName.trim())) throw new Error('पुस्तक पहले से मौजूद है!');
         
-        const newChapter = {
-            id: Date.now(),
-            bookId: bookId,
-            chapterName: chapterName.trim(),
-            imageBlob: imageFile ? await fileToBase64(imageFile) : null
-        };
-        chaptersData.push(newChapter);
-        saveChapters();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(['books'], 'readwrite');
+            const store = tx.objectStore('books');
+            const newBook = { name: bookName.trim(), coverBlob: coverDataURL, createdAt: Date.now() };
+            
+            const req = store.add(newBook);
+            req.onsuccess = () => {
+                tx.commit();
+                resolve(req.result);
+            };
+            req.onerror = () => {
+                reject(req.error);
+            };
+            tx.onerror = () => reject(tx.error);
+        });
     }
 
-    function deleteChapter(chapterId) {
-        chaptersData = chaptersData.filter(c => c.id != chapterId);
-        saveChapters();
+    async function getAllBooks() {
+        await waitForDB();
+        return new Promise((resolve) => {
+            const tx = db.transaction(['books'], 'readonly');
+            const store = tx.objectStore('books');
+            const req = store.getAll();
+            req.onsuccess = () => {
+                resolve(req.result || []);
+            };
+            req.onerror = () => resolve([]);
+        });
     }
 
-    // UI Rendering
+    async function getBookById(id) {
+        await waitForDB();
+        return new Promise((resolve) => {
+            const tx = db.transaction(['books'], 'readonly');
+            const store = tx.objectStore('books');
+            const req = store.get(id);
+            req.onsuccess = () => {
+                resolve(req.result);
+            };
+            req.onerror = () => resolve(null);
+        });
+    }
+
+    async function updateBook(bookId, newName, newCoverDataURL) {
+        await waitForDB();
+        const book = await getBookById(bookId);
+        if (!book) throw new Error('Book not found');
+        if (newName) book.name = newName.trim();
+        if (newCoverDataURL) book.coverBlob = newCoverDataURL;
+        
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(['books'], 'readwrite');
+            const store = tx.objectStore('books');
+            const req = store.put(book);
+            req.onsuccess = () => {
+                tx.commit();
+                resolve();
+            };
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async function deleteBookById(bookId) {
+        await waitForDB();
+        // First delete all chapters of this book
+        const chapters = await getChaptersOfBook(bookId);
+        for (let chap of chapters) {
+            await deleteChapter(chap.id);
+        }
+        
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(['books'], 'readwrite');
+            const store = tx.objectStore('books');
+            const req = store.delete(bookId);
+            req.onsuccess = () => {
+                tx.commit();
+                resolve();
+            };
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async function deleteAllData() {
+        await waitForDB();
+        const books = await getAllBooks();
+        for (let book of books) {
+            await deleteBookById(book.id);
+        }
+    }
+
+    // Chapter CRUD
+    async function getChaptersOfBook(bookId) {
+        await waitForDB();
+        return new Promise((resolve) => {
+            const tx = db.transaction(['chapters'], 'readonly');
+            const store = tx.objectStore('chapters');
+            const req = store.getAll();
+            req.onsuccess = () => {
+                const all = req.result || [];
+                resolve(all.filter(c => c.bookId === bookId));
+            };
+            req.onerror = () => resolve([]);
+        });
+    }
+
+    async function addChapter(bookId, chapterName, imageDataURL) {
+        await waitForDB();
+        if (!bookId || !chapterName.trim()) throw new Error('Book and Chapter required');
+        
+        // Check duplicate
+        const allChaps = await getChaptersOfBook(bookId);
+        if (allChaps.find(c => c.chapterName === chapterName.trim())) {
+            throw new Error('इस book में यह chapter पहले से है! Edit करें');
+        }
+        
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(['chapters'], 'readwrite');
+            const store = tx.objectStore('chapters');
+            const newChap = { bookId: bookId, chapterName: chapterName.trim(), imageBlob: imageDataURL || null };
+            
+            const req = store.add(newChap);
+            req.onsuccess = () => {
+                tx.commit();
+                resolve(req.result);
+            };
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async function updateChapter(chapterId, newChapterName, newImageDataURL) {
+        await waitForDB();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(['chapters'], 'readwrite');
+            const store = tx.objectStore('chapters');
+            
+            const getReq = store.get(chapterId);
+            getReq.onsuccess = () => {
+                const chapter = getReq.result;
+                if (!chapter) {
+                    reject(new Error('Chapter not found'));
+                    return;
+                }
+                if (newChapterName) chapter.chapterName = newChapterName.trim();
+                if (newImageDataURL) chapter.imageBlob = newImageDataURL;
+                
+                const putReq = store.put(chapter);
+                putReq.onsuccess = () => {
+                    tx.commit();
+                    resolve();
+                };
+                putReq.onerror = () => reject(putReq.error);
+            };
+            getReq.onerror = () => reject(getReq.error);
+        });
+    }
+
+    async function deleteChapter(chapterId) {
+        await waitForDB();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(['chapters'], 'readwrite');
+            const store = tx.objectStore('chapters');
+            const req = store.delete(chapterId);
+            req.onsuccess = () => {
+                tx.commit();
+                resolve();
+            };
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    // UI Functions
     async function renderStoreBooks() {
-        const books = getAllBooks();
+        await waitForDB();
+        const books = await getAllBooks();
         const container = document.getElementById('booksGridContainer');
         if (!container) return;
         
@@ -493,7 +638,8 @@
     }
 
     async function showBookChapters(bookId) {
-        const book = getBookById(bookId);
+        await waitForDB();
+        const book = await getBookById(bookId);
         if (!book) return;
         currentViewBookId = bookId;
         document.getElementById('booksGridContainer').style.display = 'none';
@@ -501,7 +647,7 @@
         chaptersView.style.display = 'block';
         document.getElementById('currentBookTitle').innerHTML = `📘 ${escapeHtml(book.name)} के अध्याय <button class="edit-book-btn" style="background:#ff9800;margin-left:10px;padding:5px 12px;border:none;border-radius:20px;cursor:pointer;" onclick="openEditBookModal(${book.id})">✏️ Edit Book</button>`;
         
-        const chapters = getChaptersOfBook(bookId);
+        const chapters = await getChaptersOfBook(bookId);
         const chaptersContainer = document.getElementById('chaptersList');
         if (chapters.length === 0) {
             chaptersContainer.innerHTML = '<div class="no-img">✨ कोई chapter नहीं, Admin panel से जोड़ें ✨</div>';
@@ -525,7 +671,8 @@
     }
 
     window.openEditBookModal = async (bookId) => {
-        const book = getBookById(bookId);
+        await waitForDB();
+        const book = await getBookById(bookId);
         currentEditingBook = book;
         document.getElementById('editBookName').value = book.name;
         document.getElementById('editBookCover').value = '';
@@ -533,16 +680,24 @@
     };
 
     window.openEditChapterModal = async (chapterId) => {
-        const chapter = chaptersData.find(c => c.id == chapterId);
-        currentEditingChapter = chapter;
-        document.getElementById('editChapterName').value = chapter.chapterName;
-        document.getElementById('editChapterImage').value = '';
-        document.getElementById('editChapterModal').style.display = 'flex';
+        await waitForDB();
+        return new Promise((resolve) => {
+            const tx = db.transaction(['chapters'], 'readonly');
+            const store = tx.objectStore('chapters');
+            const req = store.get(chapterId);
+            req.onsuccess = () => {
+                currentEditingChapter = req.result;
+                document.getElementById('editChapterName').value = currentEditingChapter.chapterName;
+                document.getElementById('editChapterImage').value = '';
+                document.getElementById('editChapterModal').style.display = 'flex';
+                resolve();
+            };
+        });
     };
 
     window.deleteChapterHandler = async (chapterId, bookId) => {
         if(confirm('Chapter हटाएं?')) {
-            deleteChapter(chapterId);
+            await deleteChapter(chapterId);
             await showBookChapters(bookId);
             renderAdminBookList();
         }
@@ -556,7 +711,8 @@
     }
 
     async function renderAdminBookList() {
-        const books = getAllBooks();
+        await waitForDB();
+        const books = await getAllBooks();
         const selectEl = document.getElementById('selectBookForChapter');
         const listDiv = document.getElementById('bookListAdmin');
         if (!selectEl || !listDiv) return;
@@ -587,7 +743,7 @@
             btn.addEventListener('click', async (e) => {
                 const id = parseInt(btn.dataset.id);
                 if (confirm('पूरी किताब और chapters हटाएं?')) {
-                    deleteBookById(id);
+                    await deleteBookById(id);
                     showAdminMsg('✅ पुस्तक हटाई गई');
                     await renderAdminBookList();
                     if (currentViewBookId === id) backToBooks();
@@ -617,82 +773,79 @@
 
     // Event Listeners
     function setupEventListeners() {
-        const addBookBtn = document.getElementById('addBookBtn');
-        if(addBookBtn) {
-            addBookBtn.onclick = async () => {
-                const name = document.getElementById('newBookName').value;
-                const cover = document.getElementById('bookCoverFile').files[0];
-                if(!name) return alert('किताब का नाम लिखें');
-                try {
-                    await addBook(name, cover);
-                    showAdminMsg('✅ पुस्तक जुड़ गई!');
-                    document.getElementById('newBookName').value = '';
-                    document.getElementById('bookCoverFile').value = '';
-                    await renderAdminBookList();
-                    await renderStoreBooks();
-                } catch(e) { alert(e.message); }
-            };
-        }
-        
-        const addChapterBtn = document.getElementById('addChapterBtn');
-        if(addChapterBtn) {
-            addChapterBtn.onclick = async () => {
-                const bookId = parseInt(document.getElementById('selectBookForChapter').value);
-                const chapName = document.getElementById('chapterNumber').value;
-                const imgFile = document.getElementById('chapterImageFile').files[0];
-                if(!bookId || !chapName) return alert('Book और Chapter नाम चुनें');
-                if(!imgFile) return alert('Chapter image चुनें');
-                try {
-                    await addOrUpdateChapter(bookId, chapName, imgFile, null);
-                    showAdminMsg('✅ Chapter जुड़ गया!');
-                    document.getElementById('chapterNumber').value = '';
-                    document.getElementById('chapterImageFile').value = '';
-                    if(currentViewBookId === bookId) await showBookChapters(bookId);
-                    await renderAdminBookList();
-                } catch(e) { alert(e.message); }
-            };
-        }
-        
-        const refreshBtn = document.getElementById('refreshDataBtn');
-        if(refreshBtn) {
-            refreshBtn.onclick = async () => {
+        document.getElementById('addBookBtn').onclick = async () => {
+            const name = document.getElementById('newBookName').value;
+            const cover = document.getElementById('bookCoverFile').files[0];
+            if(!name) return alert('किताब का नाम लिखें');
+            try {
+                await addBook(name, cover);
+                showAdminMsg('✅ पुस्तक जुड़ गई!');
+                document.getElementById('newBookName').value = '';
+                document.getElementById('bookCoverFile').value = '';
                 await renderAdminBookList();
                 await renderStoreBooks();
-                showAdminMsg('Refresh हो गया');
-            };
-        }
+            } catch(e) { alert(e.message); }
+        };
         
-        const backBtn = document.getElementById('backToBooksBtn');
-        if(backBtn) backBtn.onclick = backToBooks;
+        document.getElementById('addChapterBtn').onclick = async () => {
+            const bookId = parseInt(document.getElementById('selectBookForChapter').value);
+            const chapName = document.getElementById('chapterNumber').value;
+            const imgFile = document.getElementById('chapterImageFile').files[0];
+            if(!bookId || !chapName) return alert('Book और Chapter नाम चुनें');
+            if(!imgFile) return alert('Chapter image चुनें');
+            try {
+                const imgDataURL = await fileToDataURL(imgFile);
+                await addChapter(bookId, chapName, imgDataURL);
+                showAdminMsg('✅ Chapter जुड़ गया!');
+                document.getElementById('chapterNumber').value = '';
+                document.getElementById('chapterImageFile').value = '';
+                if(currentViewBookId === bookId) await showBookChapters(bookId);
+                await renderAdminBookList();
+            } catch(e) { alert(e.message); }
+        };
         
-        const saveBookEdit = document.getElementById('saveBookEditBtn');
-        if(saveBookEdit) {
-            saveBookEdit.onclick = async () => {
-                const newName = document.getElementById('editBookName').value;
-                const newCover = document.getElementById('editBookCover').files[0];
-                if(!newName) return alert('नाम चाहिए');
-                await updateBook(currentEditingBook.id, newName, newCover);
-                document.getElementById('editBookModal').style.display = 'none';
-                showAdminMsg('Book Updated!');
+        document.getElementById('refreshDataBtn').onclick = async () => {
+            await renderAdminBookList();
+            await renderStoreBooks();
+            showAdminMsg('Refresh हो गया');
+        };
+        
+        document.getElementById('clearAllBtn').onclick = async () => {
+            if(confirm('⚠️ सारी किताबें और chapters हट जाएंगे! Confirm?')) {
+                await deleteAllData();
+                showAdminMsg('🗑️ सारा डाटा हटा दिया गया');
                 await renderAdminBookList();
                 await renderStoreBooks();
-                if(currentViewBookId === currentEditingBook.id) await showBookChapters(currentEditingBook.id);
-            };
-        }
+                if(currentViewBookId) backToBooks();
+            }
+        };
         
-        const saveChapterEdit = document.getElementById('saveChapterEditBtn');
-        if(saveChapterEdit) {
-            saveChapterEdit.onclick = async () => {
-                const newChapName = document.getElementById('editChapterName').value;
-                const newImage = document.getElementById('editChapterImage').files[0];
-                if(!newChapName) return alert('Chapter name चाहिए');
-                await addOrUpdateChapter(currentEditingChapter.bookId, newChapName, newImage, currentEditingChapter.id);
-                document.getElementById('editChapterModal').style.display = 'none';
-                showAdminMsg('Chapter Updated!');
-                if(currentViewBookId === currentEditingChapter.bookId) await showBookChapters(currentViewBookId);
-                await renderAdminBookList();
-            };
-        }
+        document.getElementById('backToBooksBtn').onclick = backToBooks;
+        
+        document.getElementById('saveBookEditBtn').onclick = async () => {
+            const newName = document.getElementById('editBookName').value;
+            const newCover = document.getElementById('editBookCover').files[0];
+            if(!newName) return alert('नाम चाहिए');
+            const coverDataURL = newCover ? await fileToDataURL(newCover) : null;
+            await updateBook(currentEditingBook.id, newName, coverDataURL);
+            document.getElementById('editBookModal').style.display = 'none';
+            showAdminMsg('Book Updated!');
+            await renderAdminBookList();
+            await renderStoreBooks();
+            if(currentViewBookId === currentEditingBook.id) await showBookChapters(currentEditingBook.id);
+        };
+        
+        document.getElementById('saveChapterEditBtn').onclick = async () => {
+            const newChapName = document.getElementById('editChapterName').value;
+            const newImage = document.getElementById('editChapterImage').files[0];
+            if(!newChapName) return alert('Chapter name चाहिए');
+            const imgDataURL = newImage ? await fileToDataURL(newImage) : null;
+            await updateChapter(currentEditingChapter.id, newChapName, imgDataURL);
+            document.getElementById('editChapterModal').style.display = 'none';
+            showAdminMsg('Chapter Updated!');
+            if(currentViewBookId === currentEditingChapter.bookId) await showBookChapters(currentViewBookId);
+            await renderAdminBookList();
+        };
         
         document.querySelectorAll('.close-modal').forEach(btn => {
             btn.onclick = () => {
@@ -702,34 +855,31 @@
         });
         
         // Tab switching
-        const storeTab = document.getElementById('storeTabBtn');
-        const adminTab = document.getElementById('adminTabBtn');
-        const storePanel = document.getElementById('storePanel');
-        const adminPanel = document.getElementById('adminPanel');
+        document.getElementById('storeTabBtn').onclick = () => {
+            document.getElementById('storeTabBtn').classList.add('active');
+            document.getElementById('adminTabBtn').classList.remove('active');
+            document.getElementById('storePanel').classList.add('active-panel');
+            document.getElementById('adminPanel').classList.remove('active-panel');
+            backToBooks();
+        };
         
-        if(storeTab && adminTab) {
-            storeTab.onclick = () => {
-                storeTab.classList.add('active');
-                adminTab.classList.remove('active');
-                storePanel.classList.add('active-panel');
-                adminPanel.classList.remove('active-panel');
-                backToBooks();
-            };
-            
-            adminTab.onclick = async () => {
-                adminTab.classList.add('active');
-                storeTab.classList.remove('active');
-                adminPanel.classList.add('active-panel');
-                storePanel.classList.remove('active-panel');
-                await renderAdminBookList();
-            };
-        }
+        document.getElementById('adminTabBtn').onclick = async () => {
+            document.getElementById('adminTabBtn').classList.add('active');
+            document.getElementById('storeTabBtn').classList.remove('active');
+            document.getElementById('adminPanel').classList.add('active-panel');
+            document.getElementById('storePanel').classList.remove('active-panel');
+            await renderAdminBookList();
+        };
     }
 
-    // Initialize
-    loadData();
-    setupEventListeners();
-    renderStoreBooks();
+    // Initialize App
+    async function init() {
+        await openDB();
+        await renderStoreBooks();
+        setupEventListeners();
+    }
+    
+    init();
 </script>
 </body>
 </html>
