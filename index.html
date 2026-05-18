@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>📚 Book Store - Full Working</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f1e8;
+            color: #2c3e2f;
+            padding: 20px;
+            padding-bottom: 80px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+        .header h1 {
+            font-size: 1.8rem;
+            background: linear-gradient(135deg, #2d6a4f, #1b4332);
+            display: inline-block;
+            padding: 10px 25px;
+            border-radius: 50px;
+            color: white;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .header p {
+            margin-top: 10px;
+            color: #5a6e4a;
+            font-weight: 500;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-bottom: 25px;
+        }
+        .tab-btn {
+            background: #e9e0d0;
+            border: none;
+            padding: 10px 22px;
+            border-radius: 40px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            color: #3a5a3a;
+            transition: 0.2s;
+        }
+        .tab-btn.active {
+            background: #2d6a4f;
+            color: white;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .panel {
+            display: none;
+        }
+        .panel.active-panel {
+            display: block;
+        }
+
+        .book-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 20px;
+            margin-top: 15px;
+        }
+        .book-card {
+            background: white;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: transform 0.2s;
+            text-align: center;
+        }
+        .book-card:hover {
+            transform: translateY(-5px);
+        }
+        .book-cover {
+            width: 100%;
+            aspect-ratio: 2 / 2.5;
+            object-fit: cover;
+            background: #ddd;
+        }
+        .book-title {
+            padding: 12px;
+            font-weight: bold;
+            background: #fff8f0;
+            font-size: 1rem;
+            border-top: 1px solid #eee;
+        }
+
+        .back-btn {
+            background: #c9b79b;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 40px;
+            margin: 15px 0;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+
+        .chapters-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            margin-top: 15px;
+        }
+        .chapter-card {
+            background: white;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .chapter-title {
+            background: #2d6a4f20;
+            padding: 12px 15px;
+            font-weight: bold;
+            font-size: 1.1rem;
+            border-left: 6px solid #2d6a4f;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .chapter-img {
+            width: 100%;
+            max-height: 350px;
+            object-fit: contain;
+            background: #faf6ed;
+            display: block;
+        }
+        .edit-chapter-btn, .delete-chapter-btn {
+            padding: 6px 12px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.8rem;
+            border: none;
+            margin-left: 8px;
+        }
+        .edit-chapter-btn {
+            background: #ff9800;
+            color: black;
+        }
+        .delete-chapter-btn {
+            background: #dc3545;
+            color: white;
+        }
+        .no-img {
+            padding: 30px;
+            text-align: center;
+            color: gray;
+            font-style: italic;
+        }
+
+        .admin-section {
+            background: white;
+            border-radius: 24px;
+            padding: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+        }
+        .admin-section h3 {
+            margin-bottom: 15px;
+            color: #1b4332;
+        }
+        input, select, button {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 30px;
+            border: 1px solid #ccc;
+            font-size: 1rem;
+        }
+        button {
+            background: #2d6a4f;
+            color: white;
+            font-weight: bold;
+            border: none;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        button:hover {
+            background: #1b4d3a;
+        }
+        .book-list-admin {
+            background: #e9e0d0;
+            border-radius: 20px;
+            padding: 15px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .book-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #ccc;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .edit-book-btn, .delete-book {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            border: none;
+            cursor: pointer;
+            margin-left: 5px;
+        }
+        .edit-book-btn {
+            background: #ff9800;
+            color: black;
+        }
+        .delete-book {
+            background: #b91c1c;
+            color: white;
+        }
+        .message {
+            background: #d1e7dd;
+            padding: 8px;
+            border-radius: 20px;
+            margin: 10px 0;
+            text-align: center;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: white;
+            padding: 25px;
+            border-radius: 30px;
+            width: 90%;
+            max-width: 400px;
+        }
+        .close-modal {
+            background: #6c757d;
+            margin-top: 10px;
+        }
+        footer {
+            text-align: center;
+            margin-top: 35px;
+            font-size: 0.8rem;
+            color: #7a6a5a;
+        }
+        @media (max-width: 500px) {
+            .book-grid {
+                grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>📖 BookVerse</h1>
+    <p>📂 Book + Cover + Chapter Summaries | ✏️ Edit Option</p>
+</div>
+
+<div class="tabs">
+    <button class="tab-btn active" id="storeTabBtn">📚 Book Store</button>
+    <button class="tab-btn" id="adminTabBtn">🛠️ Admin Panel</button>
+</div>
+
+<!-- STORE PANEL -->
+<div id="storePanel" class="panel active-panel">
+    <div id="booksGridContainer"></div>
+    <div id="chaptersView" style="display:none;">
+        <button class="back-btn" id="backToBooksBtn">← सभी पुस्तकें</button>
+        <h2 id="currentBookTitle" style="margin-bottom: 12px;"></h2>
+        <div id="chaptersList" class="chapters-container"></div>
+    </div>
+</div>
+
+<!-- ADMIN PANEL -->
+<div id="adminPanel" class="panel">
+    <div class="admin-section">
+        <h3>➕ नई पुस्तक जोड़ें</h3>
+        <input type="text" id="newBookName" placeholder="पुस्तक का नाम">
+        <input type="file" id="bookCoverFile" accept="image/*">
+        <button id="addBookBtn">📘 Book + Cover अपलोड करें</button>
+    </div>
+
+    <div class="admin-section">
+        <h3>📑 Chapter Summary जोड़ें</h3>
+        <select id="selectBookForChapter">
+            <option value="">-- Book चुनें --</option>
+        </select>
+        <input type="text" id="chapterNumber" placeholder="Chapter नंबर या नाम">
+        <input type="file" id="chapterImageFile" accept="image/*">
+        <button id="addChapterBtn">➕ Chapter जोड़ें</button>
+    </div>
+
+    <div class="admin-section">
+        <h3>📚 सभी पुस्तकें (Edit/Delete)</h3>
+        <div id="bookListAdmin" class="book-list-admin"></div>
+        <button id="refreshDataBtn" style="background:#5a6268; margin-top:12px;">🔄 Refresh</button>
+    </div>
+    <div id="adminMessage"></div>
+</div>
+
+<!-- Edit Modals -->
+<div id="editBookModal" class="modal">
+    <div class="modal-content">
+        <h3>✏️ पुस्तक Edit करें</h3>
+        <input type="text" id="editBookName" placeholder="नया नाम">
+        <input type="file" id="editBookCover" accept="image/*">
+        <button id="saveBookEditBtn">💾 Save Changes</button>
+        <button class="close-modal">❌ Cancel</button>
+    </div>
+</div>
+
+<div id="editChapterModal" class="modal">
+    <div class="modal-content">
+        <h3>✏️ Chapter Edit करें</h3>
+        <input type="text" id="editChapterName" placeholder="Chapter नाम बदलें">
+        <input type="file" id="editChapterImage" accept="image/*">
+        <button id="saveChapterEditBtn">💾 Save Changes</button>
+        <button class="close-modal">❌ Cancel</button>
+    </div>
+</div>
+
+<footer>💡 सब कुछ Edit हो सकता है | Data browser memory mein save rahega</footer>
+
+<script>
+    // Simple localStorage based storage (more reliable than IndexedDB for demo)
+    let booksData = [];
+    let chaptersData = [];
+    let currentViewBookId = null;
+    let currentEditingBook = null;
+    let currentEditingChapter = null;
+
+    // Load from localStorage
+    function loadData() {
+        const savedBooks = localStorage.getItem('bookstore_books');
+        const savedChapters = localStorage.getItem('bookstore_chapters');
+        booksData = savedBooks ? JSON.parse(savedBooks) : [];
+        chaptersData = savedChapters ? JSON.parse(savedChapters) : [];
+        // Fix any missing image urls
+        booksData.forEach(book => {
+            if (!book.coverBlob) book.coverBlob = null;
+        });
+    }
+
+    function saveBooks() {
+        localStorage.setItem('bookstore_books', JSON.stringify(booksData));
+    }
+
+    function saveChapters() {
+        localStorage.setItem('bookstore_chapters', JSON.stringify(chaptersData));
+    }
+
+    // Helper: file to base64
+    function fileToBase64(file) {
+        return new Promise((resolve) => {
+            if (!file) resolve(null);
+            else {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result);
+                reader.readAsDataURL(file);
+            }
+        });
+    }
+
+    // Book functions
+    async function addBook(bookName, coverFile) {
+        if (!bookName.trim()) throw new Error('Book name required');
+        if (booksData.find(b => b.name === bookName.trim())) throw new Error('पुस्तक पहले से मौजूद है!');
+        const coverBlob = coverFile ? await fileToBase64(coverFile) : null;
+        const newBook = {
+            id: Date.now(),
+            name: bookName.trim(),
+            coverBlob: coverBlob,
+            createdAt: new Date().toISOString()
+        };
+        booksData.push(newBook);
+        saveBooks();
+        return newBook;
+    }
+
+    function getAllBooks() {
+        return [...booksData];
+    }
+
+    function getBookById(id) {
+        return booksData.find(b => b.id == id);
+    }
+
+    async function updateBook(bookId, newName, newCoverFile) {
+        const book = getBookById(bookId);
+        if (!book) throw new Error('Book not found');
+        if (newName) book.name = newName.trim();
+        if (newCoverFile) {
+            book.coverBlob = await fileToBase64(newCoverFile);
+        }
+        saveBooks();
+    }
+
+    function deleteBookById(bookId) {
+        booksData = booksData.filter(b => b.id != bookId);
+        chaptersData = chaptersData.filter(c => c.bookId != bookId);
+        saveBooks();
+        saveChapters();
+    }
+
+    // Chapter functions
+    function getChaptersOfBook(bookId) {
+        return chaptersData.filter(c => c.bookId == bookId).sort((a,b) => a.chapterName.localeCompare(b.chapterName));
+    }
+
+    async function addOrUpdateChapter(bookId, chapterName, imageFile, existingChapterId = null) {
+        if (!bookId || !chapterName.trim()) throw new Error('Book and Chapter required');
+        
+        if (existingChapterId) {
+            const index = chaptersData.findIndex(c => c.id == existingChapterId);
+            if (index !== -1) {
+                chaptersData[index].chapterName = chapterName.trim();
+                if (imageFile) {
+                    chaptersData[index].imageBlob = await fileToBase64(imageFile);
+                }
+                saveChapters();
+                return;
+            }
+        }
+        
+        // Check duplicate
+        const existing = chaptersData.find(c => c.bookId == bookId && c.chapterName === chapterName.trim());
+        if (existing) throw new Error('इस book में यह chapter पहले से है! Edit करें');
+        
+        const newChapter = {
+            id: Date.now(),
+            bookId: bookId,
+            chapterName: chapterName.trim(),
+            imageBlob: imageFile ? await fileToBase64(imageFile) : null
+        };
+        chaptersData.push(newChapter);
+        saveChapters();
+    }
+
+    function deleteChapter(chapterId) {
+        chaptersData = chaptersData.filter(c => c.id != chapterId);
+        saveChapters();
+    }
+
+    // UI Rendering
+    async function renderStoreBooks() {
+        const books = getAllBooks();
+        const container = document.getElementById('booksGridContainer');
+        if (!container) return;
+        
+        if (books.length === 0) {
+            container.innerHTML = '<div style="text-align:center; padding:40px;">📭 कोई पुस्तक नहीं, Admin panel से जोड़ें</div>';
+            return;
+        }
+        
+        let html = '<div class="book-grid">';
+        for (let book of books) {
+            const coverImg = book.coverBlob || 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 120%22%3E%3Crect width=%22100%22 height=%22120%22 fill=%22%23ccc%22/%3E%3Ctext x=%2250%22 y=%2260%22 text-anchor=%22middle%22 fill=%22%23333%22%3ENo Cover%3C/text%3E%3C/svg%3E';
+            html += `<div class="book-card" data-book-id="${book.id}">
+                        <img class="book-cover" src="${coverImg}" alt="cover">
+                        <div class="book-title">${escapeHtml(book.name)}</div>
+                    </div>`;
+        }
+        html += '</div>';
+        container.innerHTML = html;
+        
+        document.querySelectorAll('.book-card').forEach(card => {
+            card.addEventListener('click', () => {
+                const id = parseInt(card.dataset.bookId);
+                showBookChapters(id);
+            });
+        });
+    }
+
+    async function showBookChapters(bookId) {
+        const book = getBookById(bookId);
+        if (!book) return;
+        currentViewBookId = bookId;
+        document.getElementById('booksGridContainer').style.display = 'none';
+        const chaptersView = document.getElementById('chaptersView');
+        chaptersView.style.display = 'block';
+        document.getElementById('currentBookTitle').innerHTML = `📘 ${escapeHtml(book.name)} के अध्याय <button class="edit-book-btn" style="background:#ff9800;margin-left:10px;padding:5px 12px;border:none;border-radius:20px;cursor:pointer;" onclick="openEditBookModal(${book.id})">✏️ Edit Book</button>`;
+        
+        const chapters = getChaptersOfBook(bookId);
+        const chaptersContainer = document.getElementById('chaptersList');
+        if (chapters.length === 0) {
+            chaptersContainer.innerHTML = '<div class="no-img">✨ कोई chapter नहीं, Admin panel से जोड़ें ✨</div>';
+        } else {
+            let html = '';
+            for (let chap of chapters) {
+                const imgSrc = chap.imageBlob || '';
+                html += `<div class="chapter-card">
+                            <div class="chapter-title">
+                                <span>📖 Chapter: ${escapeHtml(chap.chapterName)}</span>
+                                <div>
+                                    <button class="edit-chapter-btn" onclick="openEditChapterModal(${chap.id})">✏️ Edit</button>
+                                    <button class="delete-chapter-btn" onclick="deleteChapterHandler(${chap.id}, ${bookId})">🗑️ Delete</button>
+                                </div>
+                            </div>
+                            ${imgSrc ? `<img class="chapter-img" src="${imgSrc}" alt="summary">` : '<div class="no-img">No image uploaded</div>'}
+                        </div>`;
+            }
+            chaptersContainer.innerHTML = html;
+        }
+    }
+
+    window.openEditBookModal = async (bookId) => {
+        const book = getBookById(bookId);
+        currentEditingBook = book;
+        document.getElementById('editBookName').value = book.name;
+        document.getElementById('editBookCover').value = '';
+        document.getElementById('editBookModal').style.display = 'flex';
+    };
+
+    window.openEditChapterModal = async (chapterId) => {
+        const chapter = chaptersData.find(c => c.id == chapterId);
+        currentEditingChapter = chapter;
+        document.getElementById('editChapterName').value = chapter.chapterName;
+        document.getElementById('editChapterImage').value = '';
+        document.getElementById('editChapterModal').style.display = 'flex';
+    };
+
+    window.deleteChapterHandler = async (chapterId, bookId) => {
+        if(confirm('Chapter हटाएं?')) {
+            deleteChapter(chapterId);
+            await showBookChapters(bookId);
+            renderAdminBookList();
+        }
+    };
+
+    function backToBooks() {
+        document.getElementById('booksGridContainer').style.display = 'block';
+        document.getElementById('chaptersView').style.display = 'none';
+        currentViewBookId = null;
+        renderStoreBooks();
+    }
+
+    async function renderAdminBookList() {
+        const books = getAllBooks();
+        const selectEl = document.getElementById('selectBookForChapter');
+        const listDiv = document.getElementById('bookListAdmin');
+        if (!selectEl || !listDiv) return;
+        
+        let selectHtml = '<option value="">-- Book चुनें --</option>';
+        let listHtml = '';
+        for (let b of books) {
+            selectHtml += `<option value="${b.id}">${escapeHtml(b.name)}</option>`;
+            listHtml += `<div class="book-item">
+                            <span><strong>${escapeHtml(b.name)}</strong></span>
+                            <div>
+                                <button class="edit-book-btn" data-id="${b.id}">✏️ Edit</button>
+                                <button class="delete-book" data-id="${b.id}">🗑️ Delete</button>
+                            </div>
+                        </div>`;
+        }
+        if (books.length === 0) listHtml = '<div>कोई किताब नहीं, ऊपर जोड़ें</div>';
+        selectEl.innerHTML = selectHtml;
+        listDiv.innerHTML = listHtml;
+        
+        document.querySelectorAll('.edit-book-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const id = parseInt(btn.dataset.id);
+                openEditBookModal(id);
+            });
+        });
+        document.querySelectorAll('.delete-book').forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+                const id = parseInt(btn.dataset.id);
+                if (confirm('पूरी किताब और chapters हटाएं?')) {
+                    deleteBookById(id);
+                    showAdminMsg('✅ पुस्तक हटाई गई');
+                    await renderAdminBookList();
+                    if (currentViewBookId === id) backToBooks();
+                    await renderStoreBooks();
+                }
+            });
+        });
+    }
+
+    function showAdminMsg(msg) {
+        const msgDiv = document.getElementById('adminMessage');
+        if(msgDiv) {
+            msgDiv.innerHTML = `<div class="message">${msg}</div>`;
+            setTimeout(() => msgDiv.innerHTML = '', 2500);
+        }
+    }
+
+    function escapeHtml(str) {
+        if(!str) return '';
+        return String(str).replace(/[&<>]/g, function(m) {
+            if(m==='&') return '&amp;';
+            if(m==='<') return '&lt;';
+            if(m==='>') return '&gt;';
+            return m;
+        });
+    }
+
+    // Event Listeners
+    function setupEventListeners() {
+        const addBookBtn = document.getElementById('addBookBtn');
+        if(addBookBtn) {
+            addBookBtn.onclick = async () => {
+                const name = document.getElementById('newBookName').value;
+                const cover = document.getElementById('bookCoverFile').files[0];
+                if(!name) return alert('किताब का नाम लिखें');
+                try {
+                    await addBook(name, cover);
+                    showAdminMsg('✅ पुस्तक जुड़ गई!');
+                    document.getElementById('newBookName').value = '';
+                    document.getElementById('bookCoverFile').value = '';
+                    await renderAdminBookList();
+                    await renderStoreBooks();
+                } catch(e) { alert(e.message); }
+            };
+        }
+        
+        const addChapterBtn = document.getElementById('addChapterBtn');
+        if(addChapterBtn) {
+            addChapterBtn.onclick = async () => {
+                const bookId = parseInt(document.getElementById('selectBookForChapter').value);
+                const chapName = document.getElementById('chapterNumber').value;
+                const imgFile = document.getElementById('chapterImageFile').files[0];
+                if(!bookId || !chapName) return alert('Book और Chapter नाम चुनें');
+                if(!imgFile) return alert('Chapter image चुनें');
+                try {
+                    await addOrUpdateChapter(bookId, chapName, imgFile, null);
+                    showAdminMsg('✅ Chapter जुड़ गया!');
+                    document.getElementById('chapterNumber').value = '';
+                    document.getElementById('chapterImageFile').value = '';
+                    if(currentViewBookId === bookId) await showBookChapters(bookId);
+                    await renderAdminBookList();
+                } catch(e) { alert(e.message); }
+            };
+        }
+        
+        const refreshBtn = document.getElementById('refreshDataBtn');
+        if(refreshBtn) {
+            refreshBtn.onclick = async () => {
+                await renderAdminBookList();
+                await renderStoreBooks();
+                showAdminMsg('Refresh हो गया');
+            };
+        }
+        
+        const backBtn = document.getElementById('backToBooksBtn');
+        if(backBtn) backBtn.onclick = backToBooks;
+        
+        const saveBookEdit = document.getElementById('saveBookEditBtn');
+        if(saveBookEdit) {
+            saveBookEdit.onclick = async () => {
+                const newName = document.getElementById('editBookName').value;
+                const newCover = document.getElementById('editBookCover').files[0];
+                if(!newName) return alert('नाम चाहिए');
+                await updateBook(currentEditingBook.id, newName, newCover);
+                document.getElementById('editBookModal').style.display = 'none';
+                showAdminMsg('Book Updated!');
+                await renderAdminBookList();
+                await renderStoreBooks();
+                if(currentViewBookId === currentEditingBook.id) await showBookChapters(currentEditingBook.id);
+            };
+        }
+        
+        const saveChapterEdit = document.getElementById('saveChapterEditBtn');
+        if(saveChapterEdit) {
+            saveChapterEdit.onclick = async () => {
+                const newChapName = document.getElementById('editChapterName').value;
+                const newImage = document.getElementById('editChapterImage').files[0];
+                if(!newChapName) return alert('Chapter name चाहिए');
+                await addOrUpdateChapter(currentEditingChapter.bookId, newChapName, newImage, currentEditingChapter.id);
+                document.getElementById('editChapterModal').style.display = 'none';
+                showAdminMsg('Chapter Updated!');
+                if(currentViewBookId === currentEditingChapter.bookId) await showBookChapters(currentViewBookId);
+                await renderAdminBookList();
+            };
+        }
+        
+        document.querySelectorAll('.close-modal').forEach(btn => {
+            btn.onclick = () => {
+                document.getElementById('editBookModal').style.display = 'none';
+                document.getElementById('editChapterModal').style.display = 'none';
+            };
+        });
+        
+        // Tab switching
+        const storeTab = document.getElementById('storeTabBtn');
+        const adminTab = document.getElementById('adminTabBtn');
+        const storePanel = document.getElementById('storePanel');
+        const adminPanel = document.getElementById('adminPanel');
+        
+        if(storeTab && adminTab) {
+            storeTab.onclick = () => {
+                storeTab.classList.add('active');
+                adminTab.classList.remove('active');
+                storePanel.classList.add('active-panel');
+                adminPanel.classList.remove('active-panel');
+                backToBooks();
+            };
+            
+            adminTab.onclick = async () => {
+                adminTab.classList.add('active');
+                storeTab.classList.remove('active');
+                adminPanel.classList.add('active-panel');
+                storePanel.classList.remove('active-panel');
+                await renderAdminBookList();
+            };
+        }
+    }
+
+    // Initialize
+    loadData();
+    setupEventListeners();
+    renderStoreBooks();
+</script>
+</body>
+</html>
